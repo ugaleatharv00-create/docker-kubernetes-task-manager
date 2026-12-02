@@ -79,7 +79,7 @@ jobs:
 
     steps:
       - name: Deploy and monitor rollout
-        shell: pwsh
+        shell: powershell
         run: |
           Write-Host "Deploying image: $env:IMAGE"
 
