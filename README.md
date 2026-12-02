@@ -29,7 +29,9 @@ Open http://localhost:5000.
 Run these commands from the project root:
 ```powershell
 docker build -t task-manager:1.0 .
+docker images
 docker run --rm -p 5000:5000 task-manager:1.0
+docker ps
 ```
 Open http://localhost:5000. In another terminal, test:
 ```powershell
