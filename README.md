@@ -174,4 +174,187 @@ The Deployment includes:
 ### Apply Kubernetes manifests
 
 ```powershell
-kubectl apply
+kubectl apply -f k8s/
+```
+
+### Check deployment
+
+```powershell
+kubectl get deployments
+kubectl get pods
+kubectl get services
+```
+
+### Check rollout
+
+```powershell
+kubectl rollout status deployment/task-manager
+```
+
+### Access the application
+
+```powershell
+kubectl port-forward service/task-manager-service 8080:80
+```
+
+Open:
+
+```text
+http://localhost:8080
+```
+
+Health endpoint:
+
+```text
+http://localhost:8080/health
+```
+
+## GitHub Actions CI/CD Pipeline
+
+The workflow is configured in:
+
+```text
+.github/workflows/ci-cd.yml
+```
+
+The pipeline is triggered when code is pushed to the `main` branch.
+
+### Job 1: Test Application
+
+- Checks out the repository.
+- Sets up Python 3.12.
+- Installs dependencies.
+- Validates Python syntax using `compileall`.
+
+### Job 2: Build and Push Docker Image
+
+- Runs after the test job succeeds.
+- Authenticates with GHCR using `GITHUB_TOKEN`.
+- Builds the Docker image.
+- Publishes the commit SHA and `latest` tags.
+
+### Job 3: Deploy to Kubernetes
+
+- Runs after the image publishing job succeeds.
+- Uses a self-hosted Windows runner.
+- Updates the Kubernetes Deployment with the new image.
+- Monitors rollout status.
+- Executes rollback commands if the rollout fails.
+
+### Why a Self-hosted Runner?
+
+The Kubernetes cluster runs locally through Docker Desktop on Windows. A GitHub-hosted runner cannot directly access this local cluster.
+
+Therefore, a self-hosted Windows runner is configured to execute the deployment job and communicate with the local Kubernetes cluster.
+
+## Rolling Updates and Rollback
+
+Kubernetes uses a RollingUpdate strategy to replace old application pods gradually.
+
+### Check rollout history
+
+```powershell
+kubectl rollout history deployment/task-manager
+```
+
+### Demonstrate a failed deployment
+
+The following command deliberately uses an invalid image tag:
+
+```powershell
+kubectl set image deployment/task-manager task-manager=ghcr.io/ugaleatharv00-create/task-manager:invalid-test
+```
+
+### Check the failed rollout
+
+```powershell
+kubectl rollout status deployment/task-manager --timeout=60s
+kubectl get pods
+```
+
+Kubernetes cannot pull the invalid image, resulting in an image-pull failure.
+
+### Restore the previous version
+
+```powershell
+kubectl rollout undo deployment/task-manager
+```
+
+### Verify recovery
+
+```powershell
+kubectl rollout status deployment/task-manager --timeout=180s
+kubectl get deployments
+kubectl get pods
+```
+
+The previous healthy image is restored and the two application replicas return to the Running state.
+
+**Note:** Manual Kubernetes rollback was successfully demonstrated. The GitHub Actions workflow also contains rollback logic for failed deployment rollouts.
+
+## Verification and Testing
+
+The following tests were successfully demonstrated:
+
+| Test | Result |
+|---|---|
+| Docker image build | Successful |
+| Local container execution | Successful |
+| GHCR image publishing | Successful |
+| Kubernetes deployment | Successful |
+| Two replicas running | Successful |
+| NodePort service | Successful |
+| Application health endpoint | Healthy |
+| GitHub Actions test job | Passed |
+| Docker image build and push job | Passed |
+| Automated Kubernetes deployment | Passed |
+| Automatic code-change deployment | Demonstrated |
+| Invalid image deployment | Failed as expected |
+| Kubernetes manual rollback | Successful |
+| Previous version restoration | Successful |
+
+## Useful Kubernetes Commands
+
+```powershell
+kubectl get nodes
+kubectl get deployments
+kubectl get pods
+kubectl get services
+kubectl describe deployment task-manager
+kubectl logs deployment/task-manager
+kubectl rollout history deployment/task-manager
+kubectl rollout status deployment/task-manager
+kubectl rollout undo deployment/task-manager
+```
+
+## Security Considerations
+
+- GHCR authentication is managed using credentials and Kubernetes image pull secrets.
+- GitHub Actions uses `GITHUB_TOKEN` for publishing images.
+- Secrets should never be committed to source control.
+- The deployment job runs on a self-hosted runner.
+- Untrusted pull-request code should not be executed on the self-hosted deployment runner.
+
+## Known Limitations
+
+- Tasks are stored in application memory rather than a database.
+- Data is not persistent across container restarts.
+- Multiple replicas do not share task state.
+- The project uses a local Docker Desktop Kubernetes cluster rather than a production cloud cluster.
+
+For production use, a shared persistent database, external secret management, monitoring, and a production Kubernetes environment would be recommended.
+
+## Conclusion
+
+This project demonstrates an end-to-end Docker and Kubernetes CI/CD workflow.
+
+By integrating GitHub Actions, Docker, GHCR, and Kubernetes, application testing, image building, publishing, and deployment are automated. Rolling updates and rollback help demonstrate deployment management and recovery from failed releases.
+
+The project provides practical experience with DevOps principles, containerization, orchestration, automation, and deployment troubleshooting.
+
+---
+
+**Project:** Docker + Kubernetes CI/CD Task Manager  
+**Repository:** https://github.com/ugaleatharv00-create/docker-kubernetes-task-manager  
+**Container Registry:** GitHub Container Registry (GHCR)  
+**Orchestration:** Kubernetes on Docker Desktop
